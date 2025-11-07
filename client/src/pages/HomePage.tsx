@@ -1,118 +1,84 @@
 import { useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
 import MetricCard from '@/components/MetricCard';
 import FilterBar from '@/components/FilterBar';
 import BugTable, { Bug } from '@/components/BugTable';
 import BugFormModal from '@/components/BugFormModal';
 import AIAnalysisPanel, { AIAnalysis } from '@/components/AIAnalysisPanel';
 import { Bug as BugIcon, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 export default function HomePage() {
+  const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState('all');
   const [personFilter, setPersonFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
-  const [aiLoading, setAiLoading] = useState(false);
   const [editingBug, setEditingBug] = useState<Bug | null>(null);
+  const [aiAnalysis, setAiAnalysis] = useState<AIAnalysis | null>(null);
 
-  const [bugs, setBugs] = useState<Bug[]>([
-    {
-      id: 'BUG-001',
-      title: 'Login button not responding on mobile',
-      description: 'Users report that the login button does not respond when tapped on iOS devices',
-      status: 'open',
-      responsiblePerson: 'John Doe',
-      date: new Date('2024-11-05'),
-    },
-    {
-      id: 'BUG-002',
-      title: 'Memory leak in dashboard',
-      description: 'Dashboard page causes browser to slow down after 10 minutes of use',
-      status: 'in-progress',
-      responsiblePerson: 'Sarah Smith',
-      date: new Date('2024-11-04'),
-    },
-    {
-      id: 'BUG-003',
-      title: 'Login button not responding on mobile',
-      description: 'Duplicate of BUG-001',
-      status: 'fixed',
-      responsiblePerson: 'Mike Johnson',
-      date: new Date('2024-11-03'),
-      hasDuplicate: true,
-    },
-    {
-      id: 'BUG-004',
-      title: 'Export to CSV fails with large datasets',
-      description: 'When exporting more than 1000 rows, the CSV export hangs',
-      status: '',
-      responsiblePerson: '',
-      date: new Date('2024-11-02'),
-      missingStatus: true,
-      missingPerson: true,
-    },
-    {
-      id: 'BUG-005',
-      title: 'Dark mode toggle not persisting',
-      description: 'User preference for dark mode is not saved after page reload',
-      status: 'fixed',
-      responsiblePerson: 'Sarah Smith',
-      date: new Date('2024-11-01'),
-    },
-    {
-      id: 'BUG-006',
-      title: 'API timeout on reports endpoint',
-      description: 'Reports page times out when loading data for last month',
-      status: 'verified',
-      responsiblePerson: 'John Doe',
-      date: new Date('2024-10-30'),
-    },
-    {
-      id: 'BUG-007',
-      title: 'Search functionality returns wrong results',
-      description: 'Search bar returns unrelated items when searching for specific terms',
-      status: 'closed',
-      responsiblePerson: 'Mike Johnson',
-      date: new Date('2024-10-28'),
-    },
-  ]);
+  const { data: bugs = [], isLoading } = useQuery<Bug[]>({
+    queryKey: ['/api/bugs'],
+  });
 
-  const [aiAnalysis] = useState<AIAnalysis>({
-    missingFields: [
-      {
-        bugId: 'BUG-004',
-        title: 'Export to CSV fails with large datasets',
-        issues: ['Missing Status', 'Missing Responsible Person'],
-      },
-    ],
-    duplicates: [
-      {
-        bugIds: ['BUG-001', 'BUG-003'],
-        title: 'Login button not responding on mobile',
-        similarity: 95,
-      },
-    ],
-    suggestions: [
-      {
-        bugId: 'BUG-001',
-        title: 'Login button not responding on mobile',
-        suggestedStatus: 'in-progress',
-        suggestedPerson: 'John Doe',
-        summary: 'This appears to be a critical UI bug affecting mobile users. Recommend prioritizing and assigning to frontend team.',
-      },
-      {
-        bugId: 'BUG-002',
-        title: 'Memory leak in dashboard',
-        suggestedStatus: 'open',
-        summary: 'Performance issue that may require profiling and memory analysis. Consider using browser dev tools to identify the source.',
-      },
-      {
-        bugId: 'BUG-004',
-        title: 'Export to CSV fails with large datasets',
-        suggestedStatus: 'open',
-        suggestedPerson: 'Sarah Smith',
-        summary: 'Data handling issue that needs optimization. Likely requires implementing pagination or streaming for large exports.',
-      },
-    ],
+  const createBugMutation = useMutation({
+    mutationFn: async (bugData: Partial<Bug>) => {
+      const res = await apiRequest('POST', '/api/bugs', bugData);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/bugs'] });
+      toast({ title: 'Bug created successfully' });
+    },
+    onError: () => {
+      toast({ title: 'Failed to create bug', variant: 'destructive' });
+    },
+  });
+
+  const updateBugMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<Bug> }) => {
+      const res = await apiRequest('PATCH', `/api/bugs/${id}`, data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/bugs'] });
+      toast({ title: 'Bug updated successfully' });
+    },
+    onError: () => {
+      toast({ title: 'Failed to update bug', variant: 'destructive' });
+    },
+  });
+
+  const deleteBugMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest('DELETE', `/api/bugs/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/bugs'] });
+      toast({ title: 'Bug deleted successfully' });
+    },
+    onError: () => {
+      toast({ title: 'Failed to delete bug', variant: 'destructive' });
+    },
+  });
+
+  const analyzeBugsMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/bugs/analyze');
+      return await res.json();
+    },
+    onSuccess: (data: AIAnalysis) => {
+      setAiAnalysis(data);
+    },
+    onError: (error: any) => {
+      const message = error?.message || 'Failed to analyze bugs';
+      toast({ 
+        title: 'AI Analysis Failed', 
+        description: message.includes('API key') ? 'Please configure your OpenAI API key' : message,
+        variant: 'destructive' 
+      });
+    },
   });
 
   const filteredBugs = bugs.filter(bug => {
@@ -144,36 +110,25 @@ export default function HomePage() {
 
   const handleSaveBug = (bugData: Partial<Bug>) => {
     if (editingBug) {
-      setBugs(bugs.map(b => b.id === editingBug.id ? { ...b, ...bugData } : b));
-      console.log('Updated bug:', editingBug.id);
+      updateBugMutation.mutate({ id: editingBug.id, data: bugData });
     } else {
-      const newBug: Bug = {
-        id: `BUG-${String(bugs.length + 1).padStart(3, '0')}`,
-        title: bugData.title || '',
-        description: bugData.description || '',
-        status: bugData.status || 'open',
-        responsiblePerson: bugData.responsiblePerson || '',
-        date: new Date(),
-      };
-      setBugs([...bugs, newBug]);
-      console.log('Added new bug:', newBug.id);
+      createBugMutation.mutate(bugData);
     }
+    setModalOpen(false);
   };
 
   const handleDeleteBug = (id: string) => {
-    setBugs(bugs.filter(b => b.id !== id));
-    console.log('Deleted bug:', id);
+    if (confirm('Are you sure you want to delete this bug?')) {
+      deleteBugMutation.mutate(id);
+    }
   };
 
   const handleRunAI = () => {
-    setAiLoading(true);
     setAiPanelOpen(true);
-    setTimeout(() => setAiLoading(false), 2000);
+    analyzeBugsMutation.mutate();
   };
 
   const handleExport = (format: 'csv' | 'json') => {
-    console.log(`Exporting ${bugs.length} bugs as ${format.toUpperCase()}`);
-    
     if (format === 'json') {
       const dataStr = JSON.stringify(bugs, null, 2);
       const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
@@ -193,7 +148,7 @@ export default function HomePage() {
           `"${bug.description.replace(/"/g, '""')}"`,
           bug.status,
           bug.responsiblePerson,
-          bug.date.toISOString().split('T')[0],
+          new Date(bug.date).toISOString().split('T')[0],
         ].join(','))
       ];
       
@@ -206,7 +161,20 @@ export default function HomePage() {
       linkElement.setAttribute('download', exportFileDefaultName);
       linkElement.click();
     }
+    
+    toast({ title: `Exported ${bugs.length} bugs as ${format.toUpperCase()}` });
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading bugs...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -250,10 +218,10 @@ export default function HomePage() {
       <AIAnalysisPanel
         open={aiPanelOpen}
         onClose={() => setAiPanelOpen(false)}
-        analysis={aiLoading ? null : aiAnalysis}
-        loading={aiLoading}
+        analysis={aiAnalysis}
+        loading={analyzeBugsMutation.isPending}
         onApplySuggestions={() => {
-          console.log('Applying AI suggestions...');
+          toast({ title: 'AI suggestions noted', description: 'Review the analysis and update bugs manually' });
           setAiPanelOpen(false);
         }}
       />

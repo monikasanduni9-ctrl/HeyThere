@@ -21,6 +21,7 @@ export const insertBugSchema = createInsertSchema(bugs).omit({
   description: z.string().default(''),
   status: z.string().default('open'),
   responsiblePerson: z.string().default(''),
+  date: z.coerce.date().optional(),
 });
 
 export type InsertBug = z.infer<typeof insertBugSchema>;
