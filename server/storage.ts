@@ -115,6 +115,7 @@ export class MemStorage implements IStorage {
     const id = `BUG-${String(this.bugCounter++).padStart(3, '0')}`;
     const bug: Bug = {
       ...insertBug,
+      date: insertBug.date || new Date(),
       id,
       createdAt: new Date(),
     };
