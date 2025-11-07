@@ -31,12 +31,12 @@ export default function BugFormModal({ open, onClose, onSave, bug }: BugFormModa
       setTitle(bug.title);
       setDescription(bug.description);
       setStatus(bug.status || 'open');
-      setResponsiblePerson(bug.responsiblePerson || '');
+      setResponsiblePerson(bug.responsiblePerson || 'unassigned');
     } else {
       setTitle('');
       setDescription('');
       setStatus('open');
-      setResponsiblePerson('');
+      setResponsiblePerson('unassigned');
     }
   }, [bug, open]);
 
@@ -46,7 +46,7 @@ export default function BugFormModal({ open, onClose, onSave, bug }: BugFormModa
       title,
       description,
       status,
-      responsiblePerson,
+      responsiblePerson: responsiblePerson === 'unassigned' ? '' : responsiblePerson,
       date: bug?.date || new Date(),
     });
     onClose();
@@ -109,7 +109,7 @@ export default function BugFormModal({ open, onClose, onSave, bug }: BugFormModa
                   <SelectValue placeholder="Select person" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Unassigned</SelectItem>
+                  <SelectItem value="unassigned">Unassigned</SelectItem>
                   <SelectItem value="John Doe">John Doe</SelectItem>
                   <SelectItem value="Sarah Smith">Sarah Smith</SelectItem>
                   <SelectItem value="Mike Johnson">Mike Johnson</SelectItem>
